@@ -10,11 +10,11 @@ import Foundation
 
 struct ChatFailure: Equatable {
     enum Kind: Equatable {
-        case missingKey, badKey, noCredits, rateLimited, offline, badModel, server, other
+        case missingKey, badKey, noCredits, rateLimited, offline, badModel, server, screenAccess, other
     }
 
     enum Action {
-        case openSettings, addCredits, retry
+        case openSettings, addCredits, openScreenSettings, retry
     }
 
     let kind: Kind
@@ -50,6 +50,8 @@ struct ChatFailure: Equatable {
             case .badResponse:
                 self.init(kind: .server, detail: "OpenRouter sent a response Glance couldn't read.")
             }
+        } else if let error = error as? ScreenCaptureError, case .permissionDenied = error {
+            self.init(kind: .screenAccess)
         } else if let error = error as? URLError, Self.offlineCodes.contains(error.code) {
             self.init(kind: .offline)
         } else {
@@ -66,6 +68,7 @@ struct ChatFailure: Equatable {
         case .offline: "You're offline"
         case .badModel: "Model not found"
         case .server: "Provider hiccup"
+        case .screenAccess: "Screen access needed"
         case .other: "Something went wrong"
         }
     }
@@ -79,6 +82,7 @@ struct ChatFailure: Equatable {
         case .offline: "wifi.slash"
         case .badModel: "questionmark.square.dashed"
         case .server: "bolt.horizontal.fill"
+        case .screenAccess: "eye.trianglebadge.exclamationmark.fill"
         case .other: "exclamationmark.triangle.fill"
         }
     }
@@ -87,6 +91,7 @@ struct ChatFailure: Equatable {
         switch kind {
         case .missingKey, .badKey, .badModel: .openSettings
         case .noCredits: .addCredits
+        case .screenAccess: .openScreenSettings
         case .rateLimited, .offline, .server, .other: .retry
         }
     }
@@ -96,6 +101,7 @@ struct ChatFailure: Equatable {
         case .missingKey: "Add key"
         case .badKey, .badModel: "Settings"
         case .noCredits: "Add credits"
+        case .screenAccess: "Open Settings"
         case .rateLimited, .offline, .server, .other: "Retry"
         }
     }
@@ -109,6 +115,7 @@ struct ChatFailure: Equatable {
         case .offline: "Glance can't reach OpenRouter. Check your connection."
         case .badModel: "That model isn't available on OpenRouter."
         case .server: "OpenRouter or the model's provider had a problem. Try again in a moment."
+        case .screenAccess: "Turn on Glance under Screen & System Audio Recording, then retry. macOS may ask you to reopen Glance."
         case .other: "The request failed."
         }
     }

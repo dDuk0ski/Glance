@@ -12,6 +12,8 @@ struct BoringHeader: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @StateObject var tvm = ShelfStateViewModel.shared
+    @ObservedObject var chat = GlanceChat.shared
+    @Default(.openRouterModel) private var model
     var body: some View {
         HStack(spacing: 0) {
             HStack {
@@ -36,6 +38,25 @@ struct BoringHeader: View {
             }
 
             HStack(spacing: 4) {
+                if vm.notchState == .open && coordinator.currentView == .home && !chat.messages.isEmpty {
+                    ModelBadge(model: model)
+                        .padding(.trailing, 4)
+                    Button {
+                        chat.newConversation()
+                    } label: {
+                        Capsule()
+                            .fill(.black)
+                            .frame(width: 30, height: 30)
+                            .overlay {
+                                Image(systemName: "square.and.pencil")
+                                    .foregroundColor(.white)
+                                    .imageScale(.medium)
+                            }
+                    }
+                    .buttonStyle(PlainButtonStyle())
+                    .disabled(chat.isStreaming)
+                    .help("New conversation")
+                }
                 if vm.notchState == .open && Defaults[.settingsIconInNotch] {
                     Button(action: {
                         DispatchQueue.main.async {

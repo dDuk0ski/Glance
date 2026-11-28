@@ -54,7 +54,7 @@ struct ErrorCard: View {
 
     private var tint: Color {
         switch failure.kind {
-        case .missingKey, .badKey, .badModel: .orange
+        case .missingKey, .badKey, .badModel, .screenAccess: .orange
         case .noCredits: .purple
         case .rateLimited: .yellow
         case .offline: .blue

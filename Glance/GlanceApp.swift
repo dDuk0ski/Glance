@@ -217,6 +217,17 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if CommandLine.arguments.contains("-GlanceSelfTest") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.5))
+                let (viewModel, _) = notchUnderMouse()
+                coordinator.currentView = .home
+                viewModel.open()
+                await GlanceChat.shared.runSelfTest(in: viewModel)
+            }
+        }
+        #endif
 
         NotificationCenter.default.addObserver(
             self,
