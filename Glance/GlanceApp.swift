@@ -180,6 +180,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         window.orderFrontRegardless()
         NotchSpaceManager.shared.notchSpace.windows.insert(window)
 
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didResignKeyNotification,
+            object: window,
+            queue: .main) { _ in
+                Task { @MainActor in
+                    GlanceChat.shared.windowResignedKey()
+                }
+        }
+
         // Observe when the window's screen changes so we can update drag detectors
         windowScreenDidChangeObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didChangeScreenNotification,
@@ -279,6 +288,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
         }
 
+        KeyboardShortcuts.onKeyDown(for: .promptGlance) { [weak self] in
+            Task { @MainActor in
+                self?.togglePrompt()
+            }
+        }
+
+        NotificationCenter.default.addObserver(
+            forName: .glanceDidDismiss, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.returnKeyboardFocus()
+            }
+        }
+
+        installEditShortcuts()
+
+        // Read the API key once, off the main thread: if macOS asks for the
+        // Keychain password, the notch stays responsive while it waits.
+        DispatchQueue.global(qos: .utility).async {
+            _ = APIKeyStore.load()
+        }
+
         KeyboardShortcuts.onKeyDown(for: .toggleNotchOpen) { [weak self] in
             Task { [weak self] in
                 guard let self = self else { return }
@@ -337,6 +368,72 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         setupDragDetectors()
 
         previousScreens = NSScreen.screens
+    }
+
+    // MARK: - Prompt
+
+    /// The view model and window of the notch on the screen under the mouse.
+    @MainActor
+    private func notchUnderMouse() -> (BoringViewModel, NSWindow?) {
+        guard Defaults[.showOnAllDisplays] else { return (vm, window) }
+        let mouseLocation = NSEvent.mouseLocation
+        for screen in NSScreen.screens where screen.frame.contains(mouseLocation) {
+            if let uuid = screen.displayUUID, let viewModel = viewModels[uuid] {
+                return (viewModel, windows[uuid])
+            }
+        }
+        return (vm, window)
+    }
+
+    /// Option+Space: open the notch with the prompt focused, or close it if already prompting.
+    @MainActor
+    private func togglePrompt() {
+        let chat = GlanceChat.shared
+        let (viewModel, notchWindow) = notchUnderMouse()
+
+        if viewModel.notchState == .open, chat.phase == .composing, notchWindow?.isKeyWindow == true {
+            chat.dismiss()
+            return
+        }
+
+        closeNotchTask?.cancel()
+        closeNotchTask = nil
+        coordinator.currentView = .home
+        viewModel.open()
+        chat.beginComposing(in: viewModel)
+        notchWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    /// After a dismiss, hand typing back to the app the user was in.
+    @MainActor
+    private func returnKeyboardFocus() {
+        guard let notchWindow = NSApp.keyWindow as? BoringNotchWindow else { return }
+        // Hiding and re-showing the panel gives up key status without activating anything.
+        notchWindow.orderOut(nil)
+        notchWindow.orderFrontRegardless()
+        let space = NotchSpaceManager.shared.notchSpace
+        space.windows.remove(notchWindow)
+        space.windows.insert(notchWindow)
+    }
+
+    /// Glance has no Edit menu (it's a menu bar app), so route ⌘X/C/V/A/Z for the prompt field here.
+    private func installEditShortcuts() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            guard event.window is BoringNotchWindow else { return event }
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let action: Selector?
+            switch (flags, event.charactersIgnoringModifiers?.lowercased()) {
+            case (.command, "x"): action = #selector(NSText.cut(_:))
+            case (.command, "c"): action = #selector(NSText.copy(_:))
+            case (.command, "v"): action = #selector(NSText.paste(_:))
+            case (.command, "a"): action = #selector(NSText.selectAll(_:))
+            case (.command, "z"): action = Selector(("undo:"))
+            case ([.command, .shift], "z"): action = Selector(("redo:"))
+            default: action = nil
+            }
+            guard let action, NSApp.sendAction(action, to: nil, from: nil) else { return event }
+            return nil
+        }
     }
 
     func deviceHasNotch() -> Bool {
@@ -461,6 +558,7 @@ extension Notification.Name {
     static let showOnAllDisplaysChanged = Notification.Name("showOnAllDisplaysChanged")
     static let automaticallySwitchDisplayChanged = Notification.Name("automaticallySwitchDisplayChanged")
     static let expandedDragDetectionChanged = Notification.Name("expandedDragDetectionChanged")
+    static let glanceDidDismiss = Notification.Name("glanceDidDismiss")
 }
 
 extension CGRect: @retroactive Hashable {

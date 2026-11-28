@@ -10,8 +10,13 @@ import Foundation
 import SwiftUI
 
 let shadowPadding: CGFloat = 20
-let openNotchSize: CGSize = .init(width: 640, height: 190)
-let windowSize: CGSize = .init(width: openNotchSize.width, height: openNotchSize.height + shadowPadding)
+/// Open size for the shelf tab; the chat sizes itself to its content.
+let openNotchSize: CGSize = .init(width: 580, height: 170)
+/// The open notch grows up to this height to fit a long reply.
+let maxOpenNotchHeight: CGFloat = 400
+/// Gap between the open notch's header row and its content.
+let notchContentSpacing: CGFloat = 8
+let windowSize: CGSize = .init(width: openNotchSize.width, height: maxOpenNotchHeight + shadowPadding)
 let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
 
 enum MusicPlayerImageSizes {

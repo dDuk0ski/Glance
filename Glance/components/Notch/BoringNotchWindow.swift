@@ -40,8 +40,10 @@ class BoringNotchWindow: NSPanel {
         hasShadow = false
     }
     
+    // Key so the prompt field can take typing; the panel is non-activating,
+    // so the app in front stays active.
     override var canBecomeKey: Bool {
-        false
+        true
     }
     
     override var canBecomeMain: Bool {

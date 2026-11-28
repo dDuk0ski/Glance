@@ -195,7 +195,7 @@ struct ContentView: View {
 
     @ViewBuilder
     func NotchLayout() -> some View {
-        VStack(alignment: .leading) {
+        VStack(alignment: .leading, spacing: notchContentSpacing) {
             VStack(alignment: .leading) {
                 if vm.notchState == .open {
                     BoringHeader()
@@ -226,6 +226,14 @@ struct ContentView: View {
             }
         }
         .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], delegate: GeneralDropTargetDelegate(isTargeted: $vm.generalDropTargeting))
+        .onChange(of: coordinator.currentView) { _, view in
+            // The chat sizes the notch to its content; the shelf uses the standard size.
+            if view == .shelf && vm.notchState == .open {
+                withAnimation(.smooth(duration: 0.25)) {
+                    vm.notchSize = openNotchSize
+                }
+            }
+        }
     }
 
     @ViewBuilder
