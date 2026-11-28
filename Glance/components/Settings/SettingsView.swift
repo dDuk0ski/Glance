@@ -11,15 +11,24 @@ import KeyboardShortcuts
 import LaunchAtLogin
 import SwiftUI
 
+/// Which Settings page is showing, so other parts of the app can open a specific one.
+final class SettingsRouter: ObservableObject {
+    static let shared = SettingsRouter()
+    @Published var tab = "General"
+}
+
 struct SettingsView: View {
-    @State private var selectedTab = "General"
+    @ObservedObject private var router = SettingsRouter.shared
     @State private var accentColorUpdateTrigger = UUID()
 
     var body: some View {
         NavigationSplitView {
-            List(selection: $selectedTab) {
+            List(selection: $router.tab) {
                 NavigationLink(value: "General") {
                     Label("General", systemImage: "gear")
+                }
+                NavigationLink(value: "Model") {
+                    Label("Model", systemImage: "sparkle")
                 }
                 NavigationLink(value: "Appearance") {
                     Label("Appearance", systemImage: "eye")
@@ -43,9 +52,11 @@ struct SettingsView: View {
             .navigationSplitViewColumnWidth(200)
         } detail: {
             Group {
-                switch selectedTab {
+                switch router.tab {
                 case "General":
                     GeneralSettings()
+                case "Model":
+                    ModelSettings()
                 case "Appearance":
                     Appearance()
                 case "Shelf":
@@ -296,6 +307,57 @@ struct GeneralSettings: View {
         } header: {
             Text("Notch behavior")
         }
+    }
+}
+
+struct ModelSettings: View {
+    @Default(.openRouterModel) var model
+    @State private var apiKey: String = ""
+    @State private var status: String?
+
+    var body: some View {
+        Form {
+            Section {
+                SecureField("API key", text: $apiKey)
+                HStack {
+                    Button("Save") {
+                        let key = apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+                        status = APIKeyStore.save(key) ? "Saved to your Keychain." : "Couldn't save to the Keychain."
+                    }
+                    .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Remove") {
+                        APIKeyStore.delete()
+                        apiKey = ""
+                        status = "Removed."
+                    }
+                    Spacer()
+                    if let status {
+                        Text(status)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Link("Get a key at openrouter.ai/keys", destination: URL(string: "https://openrouter.ai/keys")!)
+            } header: {
+                Text("OpenRouter")
+            } footer: {
+                Text("The key is stored in your macOS Keychain, never in the app's files.")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            }
+
+            Section {
+                TextField("Model", text: $model)
+            } header: {
+                Text("Model")
+            } footer: {
+                Text("Any model ID from openrouter.ai/models, e.g. anthropic/claude-haiku-5.5 or openai/gpt-6-luna.")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            }
+        }
+        .onAppear { apiKey = APIKeyStore.load() ?? "" }
+        .accentColor(.effectiveAccent)
+        .navigationTitle("Model")
     }
 }
 
@@ -727,6 +789,7 @@ struct Shortcuts: View {
     var body: some View {
         Form {
             Section {
+                KeyboardShortcuts.Recorder("Ask Glance:", name: .promptGlance)
                 KeyboardShortcuts.Recorder("Toggle Notch Open:", name: .toggleNotchOpen)
             }
         }

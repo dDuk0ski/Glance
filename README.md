@@ -37,6 +37,8 @@ open Glance.xcodeproj
 
 Build and run the `Glance` scheme. Swift packages resolve automatically on first build.
 
+Then open Settings (gear icon in the notch, or the menu bar icon) → **Model**, paste an [OpenRouter API key](https://openrouter.ai/keys), and press **Save**. The key is stored in your macOS Keychain. Press **⌥Space** to ask Glance something; **Esc** closes it.
+
 ## Citations and Acknowledgements
 
 - **[boring.notch](https://github.com/TheBoredTeam/boring.notch)** by TheBoredTeam (GPL-3.0). Glance is a fork of boring.notch at commit `23e7705`, with its media, calendar, battery, HUD, download, onboarding and auto-update features removed. The notch window, shelf and settings code originate from it.

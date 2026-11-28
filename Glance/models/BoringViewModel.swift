@@ -33,6 +33,8 @@ class BoringViewModel: NSObject, ObservableObject {
 
     @Published var notchSize: CGSize = getClosedNotchSize()
     @Published var closedNotchSize: CGSize = getClosedNotchSize()
+    /// Height the chat last sized the notch to, so it reopens at that size.
+    var homeOpenHeight: CGFloat = openNotchSize.height
     
     let webcamManager = WebcamManager.shared
     @Published var isCameraExpanded: Bool = false
@@ -69,6 +71,12 @@ class BoringViewModel: NSObject, ObservableObject {
         let currentScreen = screenUUID.flatMap { NSScreen.screen(withUUID: $0) }
         let noNotchAndFullscreen = hideOnClosed && (currentScreen?.safeAreaInsets.top ?? 0 <= 0 || currentScreen == nil)
         return noNotchAndFullscreen ? 0 : closedNotchSize.height
+    }
+
+    /// Height of the open notch outside its content: the header row, the gap
+    /// below it and the bottom padding (see ContentView.NotchLayout).
+    var notchChromeHeight: CGFloat {
+        max(24, effectiveClosedNotchHeight) + notchContentSpacing + 12
     }
 
     var chinHeight: CGFloat {
@@ -152,13 +160,18 @@ class BoringViewModel: NSObject, ObservableObject {
     }
 
     func open() {
-        self.notchSize = openNotchSize
+        let height = coordinator.currentView == .home ? homeOpenHeight : openNotchSize.height
+        self.notchSize = CGSize(width: openNotchSize.width, height: height)
         self.notchState = .open
     }
 
     func close() {
         // Do not close while a share picker or sharing service is active
         if SharingStateManager.shared.preventNotchClose {
+            return
+        }
+        // Do not close while a prompt or reply is on screen
+        if MainActor.assumeIsolated({ GlanceChat.shared.holdsNotchOpen }) {
             return
         }
         self.notchSize = getClosedNotchSize(screenUUID: self.screenUUID)
