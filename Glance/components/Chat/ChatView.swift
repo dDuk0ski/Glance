@@ -2,7 +2,9 @@
 //  ChatView.swift
 //  Glance
 //
-//  Prompt field and streamed reply shown in the open notch.
+//  Prompt field and streamed replies shown in the open notch. The notch is
+//  sized to the latest exchange; earlier ones sit above it and can be
+//  scrolled back to.
 //
 
 import Defaults
@@ -16,20 +18,29 @@ struct ChatView: View {
 
     // Measured heights, used to size the notch to exactly what it shows.
     @State private var idleHeight: CGFloat = 0
-    @State private var replyHeight: CGFloat = 0
+    @State private var latestHeight: CGFloat = 0
     @State private var fieldHeight: CGFloat = 34
 
+    // Scroll position. The view follows the latest reply until the user scrolls up.
+    @State private var viewportHeight: CGFloat = 0
+    @State private var contentTop: CGFloat = 0
+    @State private var contentBottom: CGFloat = 0
+    @State private var followLatest = true
+    @State private var scrollIntent = UserScrollTracker()
+
     private let spacing: CGFloat = 8
-    private let promptRowHeight: CGFloat = 20
+    private let exchangeSpacing: CGFloat = 16
+    /// Faded strip at the top hinting at earlier exchanges above.
+    private let fadeHeight: CGFloat = 14
+    private let scrollSpace = "chatScroll"
 
     var body: some View {
         VStack(alignment: .leading, spacing: spacing) {
-            if let prompt = chat.lastPrompt {
-                promptRow(prompt)
-                reply
-            } else {
+            if chat.messages.isEmpty {
                 idleHeader
                 Spacer(minLength: 0)
+            } else {
+                conversation
             }
             promptField
         }
@@ -39,11 +50,15 @@ struct ChatView: View {
         // runs off the bottom instead of being pushed up under the menu bar.
         .frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         .clipped()
-        .onAppear { resizeNotch() }
+        .onAppear {
+            resizeNotch()
+            scrollIntent.start()
+        }
+        .onDisappear { scrollIntent.stop() }
         .onChange(of: idleHeight) { resizeNotch() }
-        .onChange(of: replyHeight) { resizeNotch() }
+        .onChange(of: latestHeight) { resizeNotch() }
         .onChange(of: fieldHeight) { resizeNotch() }
-        .onChange(of: chat.lastPrompt) { resizeNotch() }
+        .onChange(of: chat.messages.isEmpty) { resizeNotch() }
         .animation(.smooth(duration: 0.25), value: chat.phase)
     }
 
@@ -71,6 +86,9 @@ struct ChatView: View {
                         HStack(spacing: 4) {
                             Keycap("⌥ Space")
                             Text("ask")
+                            Keycap("⌘ E")
+                                .padding(.leading, 4)
+                            Text("see screen")
                             Keycap("esc")
                                 .padding(.leading, 4)
                             Text("close")
@@ -89,70 +107,146 @@ struct ChatView: View {
 
     // MARK: - Conversation
 
-    private func promptRow(_ prompt: String) -> some View {
-        HStack(spacing: 8) {
-            Text(prompt)
-                .font(.system(size: 11.5))
-                .foregroundStyle(.white.opacity(0.6))
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(.white.opacity(0.07)))
-            Spacer(minLength: 8)
-            ModelBadge(model: model)
-            newChatButton
-        }
-        .frame(height: promptRowHeight)
-    }
-
-    private var reply: some View {
-        ScrollViewReader { proxy in
+    private var conversation: some View {
+        let exchanges = chat.exchanges
+        return ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    if let text = chat.lastReply, !text.isEmpty {
-                        Text(Self.markdown(text))
-                            .font(.system(size: 13))
-                            .foregroundStyle(.white.opacity(0.92))
-                            .lineSpacing(3)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    } else if chat.isStreaming {
-                        TypingDots()
+                // spacing 0: the end marker sits right under the latest reply, which the sizing relies on.
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: exchangeSpacing) {
+                        ForEach(exchanges.dropLast()) { exchange in
+                            exchangeView(exchange, isLatest: false)
+                        }
+                        if let latest = exchanges.last {
+                            exchangeView(latest, isLatest: true)
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { latestHeight = $0 }
+                        }
                     }
-
-                    if case .failed(let failure) = chat.phase {
-                        ErrorCard(failure: failure, onAction: perform)
-                            .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(scrollSpace)) } action: { frame in
+                        contentMoved(to: frame, proxy: proxy)
                     }
 
                     Color.clear.frame(height: 1).id("end")
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { replyHeight = $0 }
             }
-            .scrollIndicators(.never)
-            .onChange(of: chat.lastReply) {
-                if chat.isStreaming {
+            .coordinateSpace(name: scrollSpace)
+            .defaultScrollAnchor(.bottom)
+            .scrollIndicators(.automatic)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                viewportHeight = height
+                // The notch resizes from the bottom edge, which would leave the latest text out of view.
+                if followLatest {
                     proxy.scrollTo("end", anchor: .bottom)
                 }
+            }
+            .mask(scrollFade)
+            .overlay(alignment: .bottomTrailing) {
+                if !followLatest && !isAtBottom {
+                    jumpToLatestButton {
+                        followLatest = true
+                        proxy.scrollTo("end", anchor: .bottom)
+                    }
+                    .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                }
+            }
+            .animation(.smooth(duration: 0.2), value: followLatest)
+            .onAppear {
+                followLatest = true
+                proxy.scrollTo("end", anchor: .bottom)
+            }
+            .onChange(of: exchanges.count) {
+                // A new prompt always brings the view back to the latest exchange.
+                followLatest = true
+                proxy.scrollTo("end", anchor: .bottom)
             }
         }
     }
 
-    private var newChatButton: some View {
-        Button {
-            chat.newConversation()
-        } label: {
-            Image(systemName: "square.and.pencil")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(.white.opacity(0.5))
-                .frame(width: 20, height: 20)
-                .contentShape(Rectangle())
+    /// Called whenever the conversation's frame changes inside the scroll view.
+    /// Content also moves while the notch animates, so only a real scroll from the
+    /// user (wheel or trackpad) decides whether to keep following the latest reply.
+    private func contentMoved(to frame: CGRect, proxy: ScrollViewProxy) {
+        contentTop = frame.minY
+        contentBottom = frame.maxY
+        if scrollIntent.isScrolling {
+            followLatest = isAtBottom
+        } else if followLatest {
+            proxy.scrollTo("end", anchor: .bottom)
+        }
+    }
+
+    private func exchangeView(_ exchange: GlanceChat.Exchange, isLatest: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                if let thumbnail = chat.thumbnails[exchange.prompt.id] {
+                    Image(nsImage: thumbnail)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(width: 30, height: 18)
+                        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.white.opacity(0.2)))
+                        .help("Screenshot sent with this prompt")
+                }
+                Text(exchange.prompt.content)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(isLatest ? 1 : 2)
+                    .truncationMode(.tail)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(.white.opacity(0.07)))
+            }
+            .frame(minHeight: 20)
+
+            if let text = exchange.reply?.content, !text.isEmpty {
+                Text(Self.markdown(text))
+                    .font(.system(size: 13))
+                    .foregroundStyle(.white.opacity(isLatest ? 0.92 : 0.7))
+                    .lineSpacing(3)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if isLatest && chat.isStreaming {
+                TypingDots()
+            }
+
+            if isLatest, case .failed(let failure) = chat.phase {
+                ErrorCard(failure: failure, onAction: perform)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Fades a thin strip at the top when there's earlier conversation above.
+    /// The notch is sized with room for this strip, so it never covers the latest prompt.
+    private var scrollFade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
+                .frame(height: contentTop < -1 ? fadeHeight : 0)
+            Color.black
+        }
+    }
+
+    private func jumpToLatestButton(_ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "arrow.down")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.white)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(.white.opacity(0.16)))
+                .overlay(Circle().strokeBorder(.white.opacity(0.2)))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .help("New conversation")
-        .disabled(chat.isStreaming)
+        .padding(4)
+        .help("Jump to latest")
     }
+
+    /// The bottom of the conversation is in view (within a few points).
+    private var isAtBottom: Bool {
+        viewportHeight == 0 || contentBottom <= viewportHeight + 24
+    }
+
 
     // MARK: - Prompt field
 
@@ -163,7 +257,7 @@ struct ChatView: View {
                 .foregroundStyle(glanceGradient)
                 .symbolEffect(.pulse, isActive: chat.isStreaming)
 
-            TextField("Ask Glance…", text: $chat.draft, axis: .vertical)
+            TextField(chat.attachScreen ? "Ask about your screen…" : "Ask Glance…", text: $chat.draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .foregroundStyle(.white)
@@ -172,6 +266,7 @@ struct ChatView: View {
                 .onSubmit { chat.submit() }
                 .onExitCommand { chat.dismiss() }
 
+            eyeToggle
             sendButton
         }
         .padding(.leading, 12)
@@ -193,6 +288,26 @@ struct ChatView: View {
                 chat.beginComposing(in: vm, requestFocus: false)
             }
         }
+    }
+
+    /// Attach a screenshot to the prompt (⌘E).
+    private var eyeToggle: some View {
+        let on = chat.attachScreen
+        return Button {
+            chat.toggleAttachScreen()
+        } label: {
+            Image(systemName: on ? "eye.fill" : "eye.slash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(on ? AnyShapeStyle(glanceGradient) : AnyShapeStyle(.white.opacity(0.4)))
+                .frame(width: 28, height: 22)
+                .background(Capsule().fill(.white.opacity(on ? 0.14 : 0)))
+                .overlay(Capsule().strokeBorder(.white.opacity(on ? 0.2 : 0)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut("e", modifiers: .command)
+        .animation(.smooth(duration: 0.2), value: on)
+        .help(on ? "Your screen is attached to each prompt (⌘E to turn off)" : "Attach your screen to the prompt (⌘E)")
     }
 
     private var sendButton: some View {
@@ -230,6 +345,8 @@ struct ChatView: View {
         case .openSettings:
             SettingsRouter.shared.tab = "Model"
             SettingsWindowController.shared.showWindow()
+        case .openScreenSettings:
+            ScreenCapture.openPrivacySettings()
         case .addCredits:
             if let url = URL(string: "https://openrouter.ai/settings/credits") {
                 NSWorkspace.shared.open(url)
@@ -239,18 +356,20 @@ struct ChatView: View {
 
     // MARK: - Sizing
 
-    /// Sizes the notch to its content: the reply grows it (in 10 pt steps, so
-    /// streaming doesn't resize on every token) until it reaches the maximum
-    /// height, after which the reply scrolls.
+    /// Sizes the notch to the latest exchange: it grows with the reply (in 10 pt
+    /// steps, so streaming doesn't resize on every token) up to the maximum
+    /// height, after which the reply scrolls. Earlier exchanges never add height.
     private func resizeNotch() {
         guard vm.notchState == .open else { return }
-        let top = chat.lastPrompt != nil ? promptRowHeight + spacing + replyHeight : idleHeight
+        let hasEarlier = chat.exchanges.count > 1
+        let top = chat.messages.isEmpty ? idleHeight : latestHeight + 1 + (hasEarlier ? fadeHeight : 0)
         let needed = 4 + top + spacing + fieldHeight
         // Computed from fixed sizes, never from this view's own measured frame:
         // that frame animates with the notch and would feed back into the resize.
         var height = vm.notchChromeHeight + needed
         height = min((height / 10).rounded(.up) * 10, maxOpenNotchHeight)
         vm.homeOpenHeight = height
+        sizingLog.debug("resize latest=\(latestHeight, privacy: .public) idle=\(idleHeight, privacy: .public) field=\(fieldHeight, privacy: .public) chrome=\(vm.notchChromeHeight, privacy: .public) target=\(height, privacy: .public) current=\(vm.notchSize.height, privacy: .public)")
         guard abs(height - vm.notchSize.height) >= 1 else { return }
         withAnimation(.smooth(duration: 0.25)) {
             vm.notchSize = CGSize(width: openNotchSize.width, height: height)
@@ -261,4 +380,33 @@ struct ChatView: View {
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
     }
+}
+
+/// Notices scroll-wheel and trackpad scrolling in the notch, so the chat can tell
+/// a user's scroll apart from content moving during an animation.
+final class UserScrollTracker {
+    private var monitor: Any?
+    private var lastScroll = Date.distantPast
+
+    /// True during, and briefly after, a scroll gesture (including momentum).
+    var isScrolling: Bool { Date().timeIntervalSince(lastScroll) < 0.25 }
+
+    func start() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+            if event.window is BoringNotchWindow {
+                self?.lastScroll = Date()
+            }
+            return event
+        }
+    }
+
+    func stop() {
+        if let monitor {
+            NSEvent.removeMonitor(monitor)
+        }
+        monitor = nil
+    }
+
+    deinit { stop() }
 }

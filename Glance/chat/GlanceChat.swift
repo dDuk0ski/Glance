@@ -7,7 +7,10 @@
 //
 
 import Defaults
+import OSLog
 import SwiftUI
+
+let sizingLog = os.Logger(subsystem: "edu.csi4130.Glance", category: "sizing")
 
 @MainActor
 final class GlanceChat: ObservableObject {
@@ -26,6 +29,19 @@ final class GlanceChat: ObservableObject {
     @Published private(set) var phase: Phase = .idle
     /// Changing this asks the prompt field to take focus.
     @Published private(set) var focusRequest = UUID()
+    /// Eye toggle: attach a screenshot of the screen to each prompt.
+    @Published var attachScreen = Defaults[.attachScreen] {
+        didSet { Defaults[.attachScreen] = attachScreen }
+    }
+    /// Small previews of attached screenshots, by user message ID.
+    private(set) var thumbnails: [UUID: NSImage] = [:]
+
+    /// One prompt and its reply.
+    struct Exchange: Identifiable {
+        let prompt: ChatMessage
+        let reply: ChatMessage?
+        var id: UUID { prompt.id }
+    }
 
     /// How long a finished reply stays up after the user has clicked away.
     /// Attention detection will replace this fixed delay.
@@ -54,6 +70,22 @@ final class GlanceChat: ObservableObject {
     var lastReply: String? {
         guard let last = messages.last, last.role == .assistant else { return nil }
         return last.content
+    }
+
+    var exchanges: [Exchange] {
+        var result: [Exchange] = []
+        for (index, message) in messages.enumerated() where message.role == .user {
+            let next = messages.indices.contains(index + 1) ? messages[index + 1] : nil
+            result.append(Exchange(prompt: message, reply: next?.role == .assistant ? next : nil))
+        }
+        return result
+    }
+
+    func toggleAttachScreen() {
+        attachScreen.toggle()
+        if attachScreen {
+            ScreenCapture.requestPermission()
+        }
     }
 
     // MARK: - Opening
@@ -103,25 +135,42 @@ final class GlanceChat: ObservableObject {
         if messages.last?.role == .user {
             messages.removeLast()
         }
-        messages.append(ChatMessage(role: .user, content: prompt))
-        let history = [ChatMessage(role: .system, content: Self.systemPrompt)] + messages
+        let userMessage = ChatMessage(role: .user, content: prompt)
+        messages.append(userMessage)
         messages.append(ChatMessage(role: .assistant, content: ""))
         phase = .streaming
 
+        let attach = attachScreen
+        let screen = viewModel?.screenUUID.flatMap { NSScreen.screen(withUUID: $0) }
         let model = Defaults[.openRouterModel]
         let client = OpenRouterClient(apiKey: apiKey, model: model)
         streamTask = Task { [weak self] in
             do {
-                for try await piece in client.stream(messages: history) {
-                    self?.appendToReply(piece)
+                if attach {
+                    // Taken now, while the user's screen still shows what they're asking about.
+                    let jpeg = try await ScreenCapture.captureJPEG(of: screen)
+                    guard !Task.isCancelled else { return }
+                    self?.attach(jpeg, to: userMessage.id)
                 }
-                self?.finish(error: nil, model: model)
+                guard let self else { return }
+                // Everything except the empty reply placeholder.
+                let history = [ChatMessage(role: .system, content: Self.systemPrompt)] + self.messages.dropLast()
+                for try await piece in client.stream(messages: history) {
+                    self.appendToReply(piece)
+                }
+                self.finish(error: nil, model: model)
             } catch {
                 if !Task.isCancelled {
                     self?.finish(error: error, model: model)
                 }
             }
         }
+    }
+
+    private func attach(_ jpeg: Data, to messageID: UUID) {
+        guard let index = messages.firstIndex(where: { $0.id == messageID }) else { return }
+        thumbnails[messageID] = ScreenCapture.thumbnail(from: jpeg)
+        messages[index].imageJPEG = jpeg
     }
 
     func stopStreaming() {
@@ -188,6 +237,7 @@ final class GlanceChat: ObservableObject {
         streamTask?.cancel()
         streamTask = nil
         messages.removeAll()
+        thumbnails.removeAll()
         draft = ""
         phase = .composing
         focusRequest = UUID()
@@ -201,4 +251,32 @@ final class GlanceChat: ObservableObject {
             self?.dismiss()
         }
     }
+
+    #if DEBUG
+    /// Debug builds only: launch with -GlanceSelfTest to stream two fake replies
+    /// (no network) and log how the notch sizes itself.
+    func runSelfTest(in viewModel: BoringViewModel) async {
+        beginComposing(in: viewModel, requestFocus: false)
+        let script = [
+            ("first question", String(repeating: "This is a streamed sentence that wraps across the notch. ", count: 6)),
+            ("second question", String(repeating: "Another longer reply that should make the notch grow line by line. ", count: 10)),
+        ]
+        for (prompt, reply) in script {
+            messages.append(ChatMessage(role: .user, content: prompt))
+            messages.append(ChatMessage(role: .assistant, content: ""))
+            phase = .streaming
+            try? await Task.sleep(for: .milliseconds(500))
+            for word in reply.split(separator: " ") {
+                appendToReply(word + " ")
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+            phase = .done
+            try? await Task.sleep(for: .seconds(1.5))
+            sizingLog.notice("selftest checkpoint after \(prompt, privacy: .public)")
+            try? await Task.sleep(for: .seconds(0.5))
+        }
+        dismiss()
+    }
+    #endif
+
 }

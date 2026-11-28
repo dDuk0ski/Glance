@@ -15,6 +15,8 @@ struct ChatMessage: Identifiable, Equatable {
     let id = UUID()
     let role: Role
     var content: String
+    /// Screenshot sent with this message, if the eye toggle was on.
+    var imageJPEG: Data? = nil
 }
 
 enum OpenRouterError: LocalizedError {
@@ -87,10 +89,24 @@ struct OpenRouterClient {
         let body: [String: Any] = [
             "model": model,
             "stream": true,
-            "messages": messages.map { ["role": $0.role.rawValue, "content": $0.content] },
+            "messages": messages.map(Self.encode),
         ]
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return request
+    }
+
+    /// Plain text, or an image followed by the text when a screenshot is attached.
+    static func encode(_ message: ChatMessage) -> [String: Any] {
+        guard let jpeg = message.imageJPEG else {
+            return ["role": message.role.rawValue, "content": message.content]
+        }
+        return [
+            "role": message.role.rawValue,
+            "content": [
+                ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + jpeg.base64EncodedString()]],
+                ["type": "text", "text": message.content],
+            ],
+        ]
     }
 
     private static func errorMessage(in body: Data) -> String? {
