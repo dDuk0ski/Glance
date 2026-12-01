@@ -1,0 +1,38 @@
+Code File Edit View Window’ Help Mon Nov 30 4:12 PM
+
+eee stats.py — project
+
+EXPLORER stats.py
+
+src 1
+stats.py 2
+models.py 3
+utils.py 4
+
+tests 5
+
+6
+7
+8
+i)
+
+# helpers
+import math
+
+def compute_average(values) :
+"""Return the average for the given values."""
+average = 0
+for entry in values:
+average += entry.price * entry.qty
+10 if average < 0:
+11 raise ValueError( 'negative')
+12 return round(avrage, 2).
+13
+14
+15 def format_line(entry):
+16 return f"{entry.name:<20}{entry.price:>8.2f}"
+17
+
+PROBLEMS 1
+% "avrage" is not defined Pylance(reportUndefinedVariable) [Ln 12, Col 18]
+

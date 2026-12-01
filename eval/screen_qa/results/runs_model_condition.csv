@@ -1,0 +1,5 @@
+short,image 512,image 1024,image 1568,image full,OCR text only,image 1568 + OCR
+claude-haiku-5.5,40,40,40,40,40,40
+claude-sonnet-5.5,24,23,22,21,23,22
+gpt-6-luna,33,34,33,33,34,33
+qwen3.8-flash,39,40,40,40,40,39

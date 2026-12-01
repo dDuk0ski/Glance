@@ -13,6 +13,7 @@ import SwiftUI
 struct ChatView: View {
     @EnvironmentObject var vm: BoringViewModel
     @ObservedObject var chat = GlanceChat.shared
+    @ObservedObject var shelf = ShelfStateViewModel.shared
     @Default(.openRouterModel) private var model
     @FocusState private var promptFocused: Bool
 
@@ -42,7 +43,7 @@ struct ChatView: View {
             } else {
                 conversation
             }
-            promptField
+            promptArea
         }
         .padding(.horizontal, 2)
         .padding(.top, 4)
@@ -186,6 +187,13 @@ struct ChatView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(.white.opacity(0.2)))
                         .help("Screenshot sent with this prompt")
+                } else if exchange.prompt.hadScreenshot {
+                    Image(systemName: "eye")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .frame(width: 22, height: 18)
+                        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(.white.opacity(0.07)))
+                        .help("A screenshot was sent with this prompt (screenshots aren't saved)")
                 }
                 Text(exchange.prompt.content)
                     .font(.system(size: 11.5))
@@ -195,6 +203,8 @@ struct ChatView: View {
                     .padding(.horizontal, 8)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(.white.opacity(0.07)))
+                    .layoutPriority(1)
+                sentAttachments(exchange.prompt.attachments)
             }
             .frame(minHeight: 20)
 
@@ -248,7 +258,68 @@ struct ChatView: View {
     }
 
 
+    /// Files sent with a prompt: the first two by name, then a count.
+    @ViewBuilder
+    private func sentAttachments(_ attachments: [ChatAttachment]) -> some View {
+        if !attachments.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(attachments.prefix(2)) { attachment in
+                    HStack(spacing: 3) {
+                        Image(systemName: attachment.symbol)
+                            .font(.system(size: 8.5, weight: .semibold))
+                        Text(attachment.name)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.white.opacity(0.5))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .frame(maxWidth: 120)
+                    .background(Capsule().fill(.white.opacity(0.05)))
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.08)))
+                }
+                if attachments.count > 2 {
+                    Text("+\(attachments.count - 2)")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+            }
+            .help(attachments.map(\.name).joined(separator: ", "))
+        }
+    }
+
     // MARK: - Prompt field
+
+    /// Attachment chips (when there are any) and the prompt field. Measured together for sizing.
+    private var promptArea: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !chat.pendingAttachments.isEmpty {
+                attachmentChips
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+            promptField
+        }
+        .animation(.smooth(duration: 0.2), value: chat.pendingAttachments.map(\.id))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fieldHeight = $0 }
+    }
+
+    private var attachmentChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 5) {
+                ForEach(chat.pendingAttachments) { attachment in
+                    AttachmentChip(attachment: attachment) {
+                        chat.removeAttachment(attachment.id)
+                    }
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+        .scrollIndicators(.never)
+        // A horizontal scroll view takes any height it's offered; pin it to the chips'
+        // own height so the notch grows to fit them instead of squeezing the row.
+        .fixedSize(horizontal: false, vertical: true)
+    }
 
     private var promptField: some View {
         HStack(spacing: 8) {
@@ -257,7 +328,7 @@ struct ChatView: View {
                 .foregroundStyle(glanceGradient)
                 .symbolEffect(.pulse, isActive: chat.isStreaming)
 
-            TextField(chat.attachScreen ? "Ask about your screen…" : "Ask Glance…", text: $chat.draft, axis: .vertical)
+            TextField(placeholder, text: $chat.draft, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
                 .foregroundStyle(.white)
@@ -266,6 +337,7 @@ struct ChatView: View {
                 .onSubmit { chat.submit() }
                 .onExitCommand { chat.dismiss() }
 
+            attachMenu
             eyeToggle
             sendButton
         }
@@ -276,7 +348,6 @@ struct ChatView: View {
         .glassCapsule()
         .overlay(Capsule().strokeBorder(.white.opacity(promptFocused ? 0.18 : 0.06)))
         .animation(.smooth(duration: 0.2), value: promptFocused)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fieldHeight = $0 }
         .task(id: chat.focusRequest) {
             // Only take focus when Glance was asked to prompt, not on a plain hover-open.
             guard chat.phase != .idle else { return }
@@ -288,6 +359,48 @@ struct ChatView: View {
                 chat.beginComposing(in: vm, requestFocus: false)
             }
         }
+    }
+
+    /// Paperclip: tick shelf items to send with the next prompt.
+    private var attachMenu: some View {
+        let count = chat.pendingAttachments.count
+        return Menu {
+            if shelf.items.isEmpty {
+                Text("The shelf is empty")
+                Text("Drop files on the notch to add them")
+            } else {
+                Section("Send with the next prompt") {
+                    ForEach(shelf.items) { item in
+                        Toggle(isOn: Binding(
+                            get: { chat.isAttached(item) },
+                            set: { _ in chat.toggleAttachment(item) }
+                        )) {
+                            Text(item.displayName.isEmpty ? "Untitled" : String(item.displayName.prefix(50)))
+                        }
+                    }
+                }
+                if count > 0 {
+                    Divider()
+                    Button("Remove all") {
+                        for attachment in chat.pendingAttachments {
+                            chat.removeAttachment(attachment.id)
+                        }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "paperclip")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(count > 0 ? AnyShapeStyle(glanceGradient) : AnyShapeStyle(.white.opacity(0.4)))
+                .frame(width: 26, height: 22)
+                .background(Capsule().fill(.white.opacity(count > 0 ? 0.14 : 0)))
+                .contentShape(Capsule())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(shelf.items.isEmpty ? "Attach shelf files (the shelf is empty)" : "Attach files from the shelf")
     }
 
     /// Attach a screenshot to the prompt (⌘E).
@@ -332,8 +445,16 @@ struct ChatView: View {
         .help(chat.isStreaming ? "Stop" : "Send")
     }
 
+    private var placeholder: String {
+        let files = chat.pendingAttachments.count
+        if files > 0 {
+            return chat.attachScreen ? "Ask about these and your screen…" : (files == 1 ? "Ask about this file…" : "Ask about these files…")
+        }
+        return chat.attachScreen ? "Ask about your screen…" : "Ask Glance…"
+    }
+
     private var canSend: Bool {
-        !chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !chat.isLoadingAttachments
     }
 
     // MARK: - Actions
@@ -362,7 +483,8 @@ struct ChatView: View {
     private func resizeNotch() {
         guard vm.notchState == .open else { return }
         let hasEarlier = chat.exchanges.count > 1
-        let top = chat.messages.isEmpty ? idleHeight : latestHeight + 1 + (hasEarlier ? fadeHeight : 0)
+        // Idle: the Spacer under the header adds a second stack gap.
+        let top = chat.messages.isEmpty ? idleHeight + spacing : latestHeight + 1 + (hasEarlier ? fadeHeight : 0)
         let needed = 4 + top + spacing + fieldHeight
         // Computed from fixed sizes, never from this view's own measured frame:
         // that frame animates with the notch and would feed back into the resize.

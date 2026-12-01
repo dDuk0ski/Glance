@@ -1,0 +1,32 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1512px; height: 982px; overflow: hidden; font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+       background: linear-gradient(135deg, #3b5f8a, #7a4f7d); position: relative; font-size: 13px; color: #1d1d1f; }
+.menubar { position: absolute; top: 0; left: 0; right: 0; height: 32px; background: rgba(240,240,245,.85);
+           display: flex; align-items: center; padding: 0 14px; gap: 18px; font-size: 13px; }
+.menubar b { font-weight: 700; }
+.notch { position: absolute; top: 0; left: 646px; width: 220px; height: 32px; background: #000; border-radius: 0 0 12px 12px; }
+.clock { margin-left: auto; }
+.win { position: absolute; top: 52px; left: 60px; width: 1392px; height: 890px; background: #fff; border-radius: 12px;
+       overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.45); display: flex; flex-direction: column; }
+.titlebar { height: 38px; background: #ececec; display: flex; align-items: center; padding: 0 14px; gap: 8px;
+            border-bottom: 1px solid #d0d0d0; flex: none; }
+.dot { width: 12px; height: 12px; border-radius: 6px; }
+.title { margin: 0 auto; font-weight: 600; color: #444; }
+.ed{display:flex;flex:1;background:#1e1e1e;color:#d4d4d4;font:14px Menlo,monospace}
+    .side{width:220px;background:#252526;color:#ccc;padding:10px;font:13px -apple-system,Arial}
+    .side div{padding:3px 6px}.side .on{background:#37373d}
+    .code{flex:1;display:flex;flex-direction:column}.tabs{height:34px;background:#2d2d2d;display:flex}
+    .tab{padding:8px 16px;color:#fff;background:#1e1e1e;font:13px -apple-system,Arial}
+    .lines{flex:1;padding:8px 0}.ln{height:21px;display:flex;white-space:pre}.no{width:56px;color:#858585;text-align:right;padding-right:16px}
+    .ln.err span:last-child{text-decoration:underline wavy #f14c4c}
+    .prob{height:150px;border-top:1px solid #444;background:#1e1e1e;padding:8px 14px;font:13px -apple-system,Arial;color:#ccc}
+    .prob .h{color:#fff;margin-bottom:8px;letter-spacing:1px}.prob .e{color:#f48771}</style></head><body>
+<div class="menubar"><b>Code</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+<span class="clock">Mon Nov 30&nbsp;&nbsp;4:12 PM</span></div><div class="notch"></div>
+<div class="win"><div class="titlebar" style="background:#2b2b2b;border-color:#111;"><div class="dot" style="background:#ff5f57"></div>
+<div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div>
+<div class="title" style="color:#ccc;">cart.py — project</div></div><div class="ed"><div class="side"><div>EXPLORER</div><div>src</div><div class="on">&nbsp;&nbsp;cart.py</div>
+    <div>&nbsp;&nbsp;models.py</div><div>&nbsp;&nbsp;utils.py</div><div>tests</div></div>
+    <div class="code"><div class="tabs"><div class="tab">cart.py</div></div><div class="lines"><div class="ln"><span class="no">1</span><span># helpers</span></div><div class="ln"><span class="no">2</span><span># helpers</span></div><div class="ln"><span class="no">3</span><span># helpers</span></div><div class="ln"><span class="no">4</span><span># helpers</span></div><div class="ln"><span class="no">5</span><span># helpers</span></div><div class="ln"><span class="no">6</span><span>import math</span></div><div class="ln"><span class="no">7</span><span>&nbsp;</span></div><div class="ln"><span class="no">8</span><span>&nbsp;</span></div><div class="ln"><span class="no">9</span><span>def compute_total(subtotal):</span></div><div class="ln"><span class="no">10</span><span>    &quot;&quot;&quot;Return the total for the given subtotal.&quot;&quot;&quot;</span></div><div class="ln"><span class="no">11</span><span>    total = 0</span></div><div class="ln"><span class="no">12</span><span>    for entry in subtotal:</span></div><div class="ln"><span class="no">13</span><span>        total += entry.price * entry.qty</span></div><div class="ln"><span class="no">14</span><span>    if total &lt; 0:</span></div><div class="ln"><span class="no">15</span><span>        raise ValueError(&#x27;negative&#x27;)</span></div><div class="ln err"><span class="no">16</span><span>    return round(totl, 2)</span></div><div class="ln"><span class="no">17</span><span>&nbsp;</span></div><div class="ln"><span class="no">18</span><span>&nbsp;</span></div><div class="ln"><span class="no">19</span><span>def format_line(entry):</span></div><div class="ln"><span class="no">20</span><span>    return f&quot;{entry.name:&lt;20}{entry.price:&gt;8.2f}&quot;</span></div><div class="ln"><span class="no">21</span><span>&nbsp;</span></div></div>
+    <div class="prob"><div class="h">PROBLEMS 1</div><div class="e">✖ "totl" is not defined  Pylance(reportUndefinedVariable)  [Ln 16, Col 18]</div></div></div></div></div></body></html>

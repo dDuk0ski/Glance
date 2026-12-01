@@ -94,7 +94,7 @@ Two extractors produce this format: `mp` (MediaPipe, here) and `vision` (Apple V
   "open_threshold": 0.6,
   "close_threshold": 0.4,
   "window_seconds": 1.0,
-  "dismiss_after_seconds": 1.5
+  "dismiss_after_seconds": 2.5
 }
 ```
 

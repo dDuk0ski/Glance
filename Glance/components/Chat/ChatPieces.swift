@@ -78,6 +78,60 @@ struct TintedCapsuleButtonStyle: ButtonStyle {
     }
 }
 
+/// A shelf item waiting to go out with the next prompt. Greyed out, with the
+/// reason on hover, when Glance can't send it.
+struct AttachmentChip: View {
+    let attachment: ChatAttachment
+    let onRemove: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let problem = attachment.problem
+        HStack(spacing: 5) {
+            Group {
+                if attachment.isLoading {
+                    ProgressView()
+                        .controlSize(.mini)
+                        .scaleEffect(0.7)
+                } else {
+                    Image(systemName: problem == nil ? attachment.symbol : "exclamationmark.triangle.fill")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(problem == nil ? AnyShapeStyle(glanceGradient) : AnyShapeStyle(.orange.opacity(0.8)))
+                }
+            }
+            .frame(width: 12, height: 12)
+
+            Text(attachment.name)
+                .font(.system(size: 11))
+                .foregroundStyle(.white.opacity(problem == nil ? 0.85 : 0.45))
+                .strikethrough(problem != nil, color: .white.opacity(0.3))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: 140, alignment: .leading)
+                .fixedSize(horizontal: true, vertical: false)
+
+            Button(action: onRemove) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 7.5, weight: .bold))
+                    .foregroundStyle(.white.opacity(hovering ? 0.9 : 0.45))
+                    .frame(width: 14, height: 14)
+                    .background(Circle().fill(.white.opacity(hovering ? 0.16 : 0.06)))
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .help("Don't send this")
+        }
+        .padding(.leading, 7)
+        .padding(.trailing, 4)
+        .padding(.vertical, 3)
+        .background(Capsule().fill(.white.opacity(problem == nil ? 0.09 : 0.04)))
+        .overlay(Capsule().strokeBorder(problem == nil ? Color.white.opacity(0.12) : Color.orange.opacity(0.3)))
+        .onHover { hovering = $0 }
+        .help(problem.map { "\($0). It won't be sent." } ?? attachment.name)
+        .animation(.smooth(duration: 0.15), value: hovering)
+    }
+}
+
 /// Three pulsing dots while the first words of a reply are on their way.
 struct TypingDots: View {
     @State private var animating = false

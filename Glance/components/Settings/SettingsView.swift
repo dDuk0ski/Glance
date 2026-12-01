@@ -314,6 +314,10 @@ struct ModelSettings: View {
     @Default(.openRouterModel) var model
     @State private var apiKey: String = ""
     @State private var status: String?
+    @State private var confirmClear = false
+    @ObservedObject private var history = ConversationStore.shared
+
+    private var savedCount: Int { history.conversations.count }
 
     var body: some View {
         Form {
@@ -346,6 +350,37 @@ struct ModelSettings: View {
             }
 
             Section {
+                Defaults.Toggle(key: .attentionKeepsOpen) {
+                    Text("Close replies when I look away")
+                }
+            } header: {
+                Text("Attention")
+            } footer: {
+                Text("While the notch is open, the MacBook camera checks whether you're reading the reply and closes it about 3 seconds after you look away (not while you're typing a follow-up). Frames are analyzed on this Mac and never saved. When this is off, or the camera isn't allowed, a reply closes as soon as you click away.")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            }
+
+            Section {
+                Defaults.Toggle(key: .saveChatHistory) {
+                    Text("Save chat history")
+                }
+                HStack {
+                    Text(savedCount == 1 ? "1 saved conversation" : "\(savedCount) saved conversations")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Clear History…") { confirmClear = true }
+                        .disabled(savedCount == 0)
+                }
+            } header: {
+                Text("History")
+            } footer: {
+                Text("Conversations are saved as text on this Mac. Screenshots and attached files aren't saved, only a note that they were sent.")
+                    .foregroundStyle(.secondary)
+                    .font(.caption)
+            }
+
+            Section {
                 TextField("Model", text: $model)
             } header: {
                 Text("Model")
@@ -356,6 +391,15 @@ struct ModelSettings: View {
             }
         }
         .onAppear { apiKey = APIKeyStore.load() ?? "" }
+        .alert("Delete all saved conversations?", isPresented: $confirmClear) {
+            Button("Delete All", role: .destructive) {
+                ConversationStore.shared.deleteAll()
+                GlanceChat.shared.forgetConversation()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This removes every conversation from the History tab. It can't be undone.")
+        }
         .accentColor(.effectiveAccent)
         .navigationTitle("Model")
     }

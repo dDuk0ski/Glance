@@ -13,11 +13,12 @@ struct BoringHeader: View {
     @ObservedObject var coordinator = BoringViewCoordinator.shared
     @StateObject var tvm = ShelfStateViewModel.shared
     @ObservedObject var chat = GlanceChat.shared
+    @ObservedObject var history = ConversationStore.shared
     @Default(.openRouterModel) private var model
     var body: some View {
         HStack(spacing: 0) {
             HStack {
-                if (!tvm.isEmpty || coordinator.alwaysShowTabs) && Defaults[.boringShelf] {
+                if coordinator.alwaysShowTabs || (!tvm.isEmpty && Defaults[.boringShelf]) || !history.conversations.isEmpty {
                     TabSelectionView()
                 } else if vm.notchState == .open {
                     EmptyView()

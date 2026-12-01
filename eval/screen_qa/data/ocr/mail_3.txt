@@ -1,0 +1,23 @@
+Mail File Edit View Window Help Mon Nov 30 4:12 PM
+
+ece@ Inbox — Design review
+
+Design review
+
+3 messages Design review
+
+Invoice #2231
+Billing Ana Ruiz <ana@example.com> Mon 9:02 AM
+
+Hi all, design review is on Thursday at 10:00 AM in Room 4B. Please bring the latest mockups.
+Team lunch
+Ana Ruiz
+
+Priya Shah <priya@example.com> Mon 11:40 AM
+
+Weekly update | have a clash then. Could we push it later the same day?
+Lee Park
+
+Lee Park <lee@example.com> Mon 1:15 PM
+Done: moved to Thursday at 11:15 AM, same place. Tom, can you share the slides beforehand?
+

@@ -1,0 +1,22 @@
+Terminal File Edit View Window Help Mon Nov 30 4:12 PM
+
+ee@ zsh — 120x40
+
+~/code/app (feature/login-retry) $ pytest -q
+po 00000000 ODDOODODDOOFooooDooOOODOOOOoooDOOO TEE
+
+FAILED tests/test_core.py::test_cache_expiry — AssertionError: assert 8 == 17
+
+FAILED tests/test_core.py::test_export_csv - AssertionError: assert 9 == 14
+
+FAILED tests/test_core.py::test_retry_backoff — AssertionError: assert 9 == 18
+
+FAILED tests/test_core.py::test_open_height —- AssertionError: assert 3 == 19
+
+FAILED tests/test_core.py::test_parse_dates — AssertionError: assert 4 == 12
+
+FAILED tests/test_core.py::test_auth_token — AssertionError: assert 8 == 17
+failed, 43 passed in 8.77s ====
+
+~/code/app (feature/login-retry) $
+

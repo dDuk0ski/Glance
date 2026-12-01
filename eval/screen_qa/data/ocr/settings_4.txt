@@ -1,0 +1,26 @@
+System Settings File Edit View Window Help Mon Nov 30 4:12 PM
+
+eee Connections
+
+Wi-Fi
+
+Connections
+
+Bluetooth
+Network
+Notifications
+
+Sound
+Bluetooth
+
+Focus
+
+General ;
+AirDrop
+
+Appearance
+Displays
+
+py Hotspot
+Battery
+

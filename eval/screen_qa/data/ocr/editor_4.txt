@@ -1,0 +1,44 @@
+Code
+
+File Edit View Window Help
+
+billing.py — project
+
+EXPLORER billing.py
+
+src
+billing.py
+models.py
+utils.py
+tests
+
+omANtoauhWnN PR
+
+NNNPRPRPRPRPRPRPRP PRB
+NP SOANOHAUBRAWNPR SS
+
+# helpers
+# helpers
+# helpers
+# helpers
+# helpers
+# helpers
+import math
+
+def compute_amount(invoice):
+"""Return the amount for the given invoice."""
+amount = 0
+for entry in invoice:
+amount += entry.price * entry.qty
+if amount < 0:
+raise ValueError( 'negative')
+return round(amout, 2)
+
+def format_line(entry):
+return f"{entry.name:<20}{entry.price:>8.2f}"
+
+PROBLEMS 1
+% "amout" is not defined Pylance(reportUndefinedVariable) [Ln 17, Col 18]
+
+Mon Nov 30 4:12 PM
+

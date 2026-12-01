@@ -318,6 +318,13 @@ def plot_f1(fold_df, path):
     plt.close()
 
 
+# Head pose and eye geometry far outside anything seen in training (a head tilted
+# sideways, a broken eye outline) made the squared terms explode and the live
+# score stick at 1.0. Those frames are treated as looking away.
+OUT_OF_RANGE_FEATURES = ["yaw", "pitch", "roll", "pupil_lx", "pupil_ly", "pupil_rx",
+                         "pupil_ry", "eye_open_l", "eye_open_r"]
+
+
 def export_model(df, features, C, args, extractor, path: Path, weights_path: Path):
     m = LogReg("final", features, C).fit(df)
     out = {
@@ -330,6 +337,14 @@ def export_model(df, features, C, args, extractor, path: Path, weights_path: Pat
         "close_threshold": args.close_threshold,
         "window_seconds": args.window_seconds,
         "dismiss_after_seconds": args.dismiss_after,
+        # Live-frame guards (the app applies them; see AttentionModel.score):
+        # standardized values are clipped to +-clip_z, a head pose or eye value
+        # more than out_of_range_z std from the training mean scores 0 (looking
+        # away), and so does a frame with no face.
+        "clip_z": 3.0,
+        "out_of_range_z": 6.0,
+        "out_of_range_features": [f for f in OUT_OF_RANGE_FEATURES if f in features],
+        "no_face_score": 0.0,
         # Extra keys (the app can ignore them):
         "derived_features": {k: f"{v} * {v}  (computed from the raw value, before standardizing)"
                              for k, v in DERIVED.items() if k in features},
@@ -366,7 +381,7 @@ def main():
     ap.add_argument("--open-threshold", type=float, default=0.6)
     ap.add_argument("--close-threshold", type=float, default=0.4)
     ap.add_argument("--window-seconds", type=float, default=1.0)
-    ap.add_argument("--dismiss-after", type=float, default=1.5)
+    ap.add_argument("--dismiss-after", type=float, default=2.5)
     args = ap.parse_args()
 
     df = load_data(args.data_dir, args.extractor)

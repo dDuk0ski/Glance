@@ -1,0 +1,37 @@
+Code File Edit View Window’ Help Mon Nov 30 4:12 PM
+
+ee@ report.py — project
+
+EXPLORER report py
+src 1
+report.py 2
+models.py 3
+utils.py 4
+tests 5
+6
+
+7
+
+8
+
+i)
+
+import math
+
+def compute_count(rows):
+"""Return the count for the given rows."""
+count = @
+for entry in rows:
+count += entry.price * entry.qty
+if count < Q@:
+10 raise ValueError( 'negative')
+iil return round(cuont, 2)
+12
+13
+14 def format_line(entry):
+15 return f"{entry.name:<20}{entry.price:>8.2f}"
+16
+
+PROBLEMS 1
+% "cuont" is not defined Pylance(reportUndefinedVariable) [Ln 11, Col 18]
+

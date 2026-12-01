@@ -227,6 +227,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 await GlanceChat.shared.runSelfTest(in: viewModel)
             }
         }
+        if CommandLine.arguments.contains("-GlanceUITour") {
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1.5))
+                let (viewModel, _) = notchUnderMouse()
+                coordinator.currentView = .home
+                viewModel.open()
+                await GlanceChat.shared.runUITour(in: viewModel)
+            }
+        }
         #endif
 
         NotificationCenter.default.addObserver(
@@ -310,6 +319,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ) { [weak self] _ in
             Task { @MainActor in
                 self?.returnKeyboardFocus()
+            }
+        }
+
+        // "Ask Glance" on shelf items: switch to the chat and focus the prompt.
+        NotificationCenter.default.addObserver(
+            forName: .glanceOpenPrompt, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.openPrompt()
             }
         }
 
@@ -407,11 +425,22 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
+        openPrompt(viewModel, notchWindow)
+    }
+
+    @MainActor
+    private func openPrompt() {
+        let (viewModel, notchWindow) = notchUnderMouse()
+        openPrompt(viewModel, notchWindow)
+    }
+
+    @MainActor
+    private func openPrompt(_ viewModel: BoringViewModel, _ notchWindow: NSWindow?) {
         closeNotchTask?.cancel()
         closeNotchTask = nil
         coordinator.currentView = .home
         viewModel.open()
-        chat.beginComposing(in: viewModel)
+        GlanceChat.shared.beginComposing(in: viewModel)
         notchWindow?.makeKeyAndOrderFront(nil)
     }
 
@@ -570,6 +599,7 @@ extension Notification.Name {
     static let automaticallySwitchDisplayChanged = Notification.Name("automaticallySwitchDisplayChanged")
     static let expandedDragDetectionChanged = Notification.Name("expandedDragDetectionChanged")
     static let glanceDidDismiss = Notification.Name("glanceDidDismiss")
+    static let glanceOpenPrompt = Notification.Name("glanceOpenPrompt")
 }
 
 extension CGRect: @retroactive Hashable {

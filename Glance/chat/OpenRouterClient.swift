@@ -17,6 +17,10 @@ struct ChatMessage: Identifiable, Equatable {
     var content: String
     /// Screenshot sent with this message, if the eye toggle was on.
     var imageJPEG: Data? = nil
+    /// Shelf items sent with this message.
+    var attachments: [ChatAttachment] = []
+    /// A screenshot was sent. Stays true in saved chats, where the image itself isn't kept.
+    var hadScreenshot = false
 }
 
 enum OpenRouterError: LocalizedError {
@@ -95,18 +99,45 @@ struct OpenRouterClient {
         return request
     }
 
-    /// Plain text, or an image followed by the text when a screenshot is attached.
+    /// Plain text, or a list of parts when images or files are attached: the
+    /// screenshot and attached images and PDFs first, then one text part with
+    /// attached text files followed by the prompt.
     static func encode(_ message: ChatMessage) -> [String: Any] {
-        guard let jpeg = message.imageJPEG else {
-            return ["role": message.role.rawValue, "content": message.content]
+        var parts: [[String: Any]] = []
+        var texts: [String] = []
+        if let jpeg = message.imageJPEG {
+            parts.append(imagePart(jpeg))
         }
-        return [
-            "role": message.role.rawValue,
-            "content": [
-                ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + jpeg.base64EncodedString()]],
-                ["type": "text", "text": message.content],
-            ],
-        ]
+        for attachment in message.attachments {
+            let name = attachment.fileName.replacingOccurrences(of: "\"", with: "'")
+            switch attachment.payload {
+            case .image(let jpeg):
+                parts.append(imagePart(jpeg))
+            case .pdf(let data):
+                parts.append([
+                    "type": "file",
+                    "file": [
+                        "filename": name.lowercased().hasSuffix(".pdf") ? name : name + ".pdf",
+                        "file_data": "data:application/pdf;base64," + data.base64EncodedString(),
+                    ],
+                ])
+            case .text(let text):
+                texts.append("<file name=\"\(name)\">\n\(text)\n</file>")
+            case .notSaved:
+                texts.append("[The user attached \"\(name)\" here. Its contents are no longer available.]")
+            case .unsupported, nil:
+                break
+            }
+        }
+        let text = (texts + [message.content]).joined(separator: "\n\n")
+        guard !parts.isEmpty else {
+            return ["role": message.role.rawValue, "content": text]
+        }
+        return ["role": message.role.rawValue, "content": parts + [["type": "text", "text": text]]]
+    }
+
+    private static func imagePart(_ jpeg: Data) -> [String: Any] {
+        ["type": "image_url", "image_url": ["url": "data:image/jpeg;base64," + jpeg.base64EncodedString()]]
     }
 
     private static func errorMessage(in body: Data) -> String? {

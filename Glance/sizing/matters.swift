@@ -16,6 +16,8 @@ let openNotchSize: CGSize = .init(width: 580, height: 170)
 let maxOpenNotchHeight: CGFloat = 400
 /// Gap between the open notch's header row and its content.
 let notchContentSpacing: CGFloat = 8
+/// The History tab: tall enough for about six conversations.
+let historyNotchHeight: CGFloat = 270
 let windowSize: CGSize = .init(width: openNotchSize.width, height: maxOpenNotchHeight + shadowPadding)
 let cornerRadiusInsets: (opened: (top: CGFloat, bottom: CGFloat), closed: (top: CGFloat, bottom: CGFloat)) = (opened: (top: 19, bottom: 24), closed: (top: 6, bottom: 14))
 

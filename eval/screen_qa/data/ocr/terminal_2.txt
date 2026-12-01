@@ -1,0 +1,19 @@
+Terminal
+
+File Edit View Window Help
+
+ee@ zsh — 120x40
+
+~/code/app (fix/cache-timeout) $ pytest -q
+
+BET SNNSN SSCS CISNANInnnnnAnnnnntinnnnn aAnnnneninintinrinnniniinnininicinir init init iriririrl a a
+
+FAILED tests/test_core.py::test_open_height —- AssertionError: assert 8 == 20
+FAILED tests/test_core.py::test_export_csv — AssertionError: assert 6 == 15
+FAILED tests/test_core.py::test_retry_backoff — AssertionError: assert 3 == 16
+==== 3 failed, 77 passed in 8.31s ====
+
+~/code/app (fix/cache-timeout) $
+
+Mon Nov 30 4:12 PM
+
