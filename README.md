@@ -1,3 +1,5 @@
+Presentation link: https://youtu.be/R1kdPm3I6nI
+
 # Glance
 
 An AI assistant that lives in the MacBook notch.
