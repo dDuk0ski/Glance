@@ -35,6 +35,10 @@ final class GlanceChat: ObservableObject {
     }
     /// Small previews of attached screenshots, by user message ID.
     private(set) var thumbnails: [UUID: NSImage] = [:]
+    /// Shelf items to send with the next prompt. Cleared once it's sent.
+    @Published private(set) var pendingAttachments: [ChatAttachment] = []
+    /// The saved conversation this chat is written to.
+    private(set) var conversationID: UUID?
 
     /// One prompt and its reply.
     struct Exchange: Identifiable {
@@ -43,9 +47,14 @@ final class GlanceChat: ObservableObject {
         var id: UUID { prompt.id }
     }
 
-    /// How long a finished reply stays up after the user has clicked away.
-    /// Attention detection will replace this fixed delay.
+    /// How long a finished reply stays up after the user has clicked away, when
+    /// attention detection is off or the camera can't be used.
     private let lingerAfterClickAway: Duration = .seconds(6)
+    /// With attention detection on, the reply closes when the user looks away, or
+    /// after this long at most (the model can miss a glance away).
+    private let maxAttentionHold: Duration = .seconds(60)
+    /// The camera is watching whether the user still looks at the reply.
+    @Published private(set) var watchingAttention = false
 
     private static let systemPrompt = """
         You are Glance, an assistant that answers inside the MacBook notch. \
@@ -57,11 +66,17 @@ final class GlanceChat: ObservableObject {
     private var streamTask: Task<Void, Never>?
     private var lingerTask: Task<Void, Never>?
     private var dismissWhenFinished = false
+    /// The user looked away while the reply was still streaming: the notch closes
+    /// right away and the reply finishes (and is saved) out of view.
+    private var closeWhenFinished = false
+    private var finishingOutOfView = false
+    /// The user clicked another window while a reply was up.
+    private var clickedAway = false
 
     private init() {}
 
     /// True while the notch must not close on hover-out.
-    var holdsNotchOpen: Bool { phase != .idle }
+    var holdsNotchOpen: Bool { phase != .idle && !finishingOutOfView }
 
     var isStreaming: Bool { phase == .streaming }
 
@@ -81,6 +96,45 @@ final class GlanceChat: ObservableObject {
         return result
     }
 
+    var isLoadingAttachments: Bool { pendingAttachments.contains(where: \.isLoading) }
+
+    // MARK: - Attachments
+
+    func isAttached(_ item: ShelfItem) -> Bool {
+        pendingAttachments.contains { $0.id == item.id }
+    }
+
+    func toggleAttachment(_ item: ShelfItem) {
+        if isAttached(item) {
+            removeAttachment(item.id)
+        } else {
+            attach([item])
+        }
+    }
+
+    func attach(_ items: [ShelfItem]) {
+        for item in items where !isAttached(item) {
+            let attachment = AttachmentLoader.attachment(for: item)
+            pendingAttachments.append(attachment)
+            guard attachment.isLoading else { continue }
+            Task { [weak self] in
+                let payload = await AttachmentLoader.load(item)
+                guard let self, let index = self.pendingAttachments.firstIndex(where: { $0.id == item.id }) else { return }
+                self.pendingAttachments[index].payload = payload
+            }
+        }
+    }
+
+    func removeAttachment(_ id: UUID) {
+        pendingAttachments.removeAll { $0.id == id }
+    }
+
+    /// "Ask Glance" on shelf items: attach them and open the prompt.
+    func askAbout(_ items: [ShelfItem]) {
+        attach(items)
+        NotificationCenter.default.post(name: .glanceOpenPrompt, object: nil)
+    }
+
     func toggleAttachScreen() {
         attachScreen.toggle()
         if attachScreen {
@@ -94,7 +148,11 @@ final class GlanceChat: ObservableObject {
     func beginComposing(in viewModel: BoringViewModel, requestFocus: Bool = true) {
         self.viewModel = viewModel
         lingerTask?.cancel()
+        stopWatchingAttention()
         dismissWhenFinished = false
+        closeWhenFinished = false
+        finishingOutOfView = false
+        clickedAway = false
         if phase != .streaming {
             phase = .composing
         }
@@ -107,13 +165,15 @@ final class GlanceChat: ObservableObject {
 
     func submit() {
         let prompt = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !prompt.isEmpty, phase != .streaming else { return }
+        guard !prompt.isEmpty, phase != .streaming, !isLoadingAttachments else { return }
         guard APIKeyStore.load() != nil else {
             phase = .failed(ChatFailure(kind: .missingKey))
             return
         }
         draft = ""
-        send(prompt)
+        let attachments = pendingAttachments.filter(\.isSendable)
+        pendingAttachments.removeAll()
+        send(prompt, attachments: attachments)
     }
 
     /// Sends the prompt that just failed again.
@@ -123,10 +183,10 @@ final class GlanceChat: ObservableObject {
             messages.removeLast() // partial reply from a stream that broke
         }
         guard let last = messages.last, last.role == .user else { return }
-        send(last.content)
+        send(last.content, attachments: last.attachments)
     }
 
-    private func send(_ prompt: String) {
+    private func send(_ prompt: String, attachments: [ChatAttachment]) {
         guard let apiKey = APIKeyStore.load() else {
             phase = .failed(ChatFailure(kind: .missingKey))
             return
@@ -135,10 +195,13 @@ final class GlanceChat: ObservableObject {
         if messages.last?.role == .user {
             messages.removeLast()
         }
-        let userMessage = ChatMessage(role: .user, content: prompt)
+        let userMessage = ChatMessage(role: .user, content: prompt, attachments: attachments)
         messages.append(userMessage)
         messages.append(ChatMessage(role: .assistant, content: ""))
         phase = .streaming
+        if Defaults[.attentionKeepsOpen] {
+            watchAttention()
+        }
 
         let attach = attachScreen
         let screen = viewModel?.screenUUID.flatMap { NSScreen.screen(withUUID: $0) }
@@ -171,6 +234,7 @@ final class GlanceChat: ObservableObject {
         guard let index = messages.firstIndex(where: { $0.id == messageID }) else { return }
         thumbnails[messageID] = ScreenCapture.thumbnail(from: jpeg)
         messages[index].imageJPEG = jpeg
+        messages[index].hadScreenshot = true
     }
 
     func stopStreaming() {
@@ -179,6 +243,7 @@ final class GlanceChat: ObservableObject {
         streamTask = nil
         dropEmptyReply()
         phase = .done
+        saveConversation()
     }
 
     private func appendToReply(_ piece: String) {
@@ -194,9 +259,19 @@ final class GlanceChat: ObservableObject {
         } else {
             phase = .done
         }
-        if dismissWhenFinished {
+        saveConversation()
+        if closeWhenFinished {
+            dismiss()
+        } else if dismissWhenFinished {
             scheduleLinger()
         }
+    }
+
+    private func saveConversation() {
+        guard Defaults[.saveChatHistory], !messages.isEmpty else { return }
+        let id = conversationID ?? UUID()
+        conversationID = id
+        ConversationStore.shared.save(id: id, messages: messages, model: Defaults[.openRouterModel])
     }
 
     private func dropEmptyReply() {
@@ -212,11 +287,86 @@ final class GlanceChat: ObservableObject {
         switch phase {
         case .idle:
             break
-        case .streaming:
-            dismissWhenFinished = true
-        case .composing, .done, .failed:
+        case .streaming, .done:
+            // A reply is on screen: keep it up while the user is still reading it.
+            clickedAway = true
+            if Defaults[.attentionKeepsOpen] {
+                watchAttention()
+                startHoldLimit()
+            } else {
+                lingerWithoutCamera()
+            }
+        case .composing, .failed:
             dismiss()
         }
+    }
+
+    /// The old fixed rule: a finished reply closes right away, a streaming one a few
+    /// seconds after it finishes.
+    private func lingerWithoutCamera() {
+        if phase == .streaming {
+            dismissWhenFinished = true
+        } else {
+            dismiss()
+        }
+    }
+
+    /// Closes the reply once the user has looked away from it for a few seconds
+    /// (the model's dismiss delay). Starts when a reply starts, so "ask, read,
+    /// look away" closes it without a click.
+    private func watchAttention(fresh: Bool = true) {
+        guard fresh ? !watchingAttention : watchingAttention else { return }
+        watchingAttention = true
+        AttentionMonitor.shared.watch(
+            fresh: fresh,
+            onLookAway: { [weak self] in
+                guard let self, self.watchingAttention else { return }
+                if !self.draft.isEmpty, self.phase != .idle {
+                    // Looking down to type a follow-up: keep the reply up.
+                    self.watchAttention(fresh: false)
+                    return
+                }
+                self.stopWatchingAttention()
+                if self.phase == .streaming {
+                    // Close now; the reply keeps streaming out of view and is saved.
+                    self.closeWhenFinished = true
+                    self.finishingOutOfView = true
+                    self.viewModel?.close()
+                } else {
+                    self.dismiss()
+                }
+            },
+            onUnavailable: { [weak self] in
+                guard let self, self.watchingAttention else { return }
+                self.watchingAttention = false
+                // No camera: the old click-away rule applies, once the user clicks away.
+                guard self.clickedAway else { return }
+                self.lingerTask?.cancel()
+                self.lingerWithoutCamera()
+                if self.phase != .streaming, self.phase != .idle {
+                    self.scheduleLinger()
+                }
+            }
+        )
+    }
+
+    /// After a click away, the reply closes after `maxAttentionHold` at most, in
+    /// case the model misses a look away.
+    private func startHoldLimit() {
+        guard watchingAttention else { return }
+        lingerTask?.cancel()
+        lingerTask = Task { [weak self, maxAttentionHold] in
+            try? await Task.sleep(for: maxAttentionHold)
+            guard !Task.isCancelled, let self, self.watchingAttention else { return }
+            attentionLog.notice("closing after the maximum hold")
+            self.dismiss()
+        }
+    }
+
+    private func stopWatchingAttention() {
+        guard watchingAttention else { return }
+        watchingAttention = false
+        AttentionMonitor.shared.unwatch()
     }
 
     /// Esc, the shortcut again, or clicking away: release the notch and close it.
@@ -224,8 +374,12 @@ final class GlanceChat: ObservableObject {
         streamTask?.cancel()
         streamTask = nil
         lingerTask?.cancel()
+        stopWatchingAttention()
         dropEmptyReply()
         dismissWhenFinished = false
+        closeWhenFinished = false
+        finishingOutOfView = false
+        clickedAway = false
         phase = .idle
         if let viewModel, !viewModel.isMouseHovering() {
             viewModel.close()
@@ -238,9 +392,31 @@ final class GlanceChat: ObservableObject {
         streamTask = nil
         messages.removeAll()
         thumbnails.removeAll()
+        pendingAttachments.removeAll()
+        conversationID = nil
         draft = ""
         phase = .composing
         focusRequest = UUID()
+    }
+
+    /// Picks up a saved conversation where it left off.
+    func open(_ saved: SavedConversation, in viewModel: BoringViewModel) {
+        streamTask?.cancel()
+        streamTask = nil
+        messages = saved.chatMessages
+        thumbnails.removeAll()
+        pendingAttachments.removeAll()
+        conversationID = saved.id
+        draft = ""
+        beginComposing(in: viewModel)
+        phase = .composing
+    }
+
+    /// A saved conversation was deleted; if it's the open one, later replies start a new entry.
+    func forgetConversation(_ id: UUID? = nil) {
+        if id == nil || id == conversationID {
+            conversationID = nil
+        }
     }
 
     private func scheduleLinger() {
@@ -275,6 +451,38 @@ final class GlanceChat: ObservableObject {
             sizingLog.notice("selftest checkpoint after \(prompt, privacy: .public)")
             try? await Task.sleep(for: .seconds(0.5))
         }
+        dismiss()
+    }
+
+    /// Debug builds only: launch with -GlanceUITour to show attachment chips, a sent
+    /// exchange with attachments, then the History tab, a few seconds each. Nothing is
+    /// sent or saved.
+    func runUITour(in viewModel: BoringViewModel) async {
+        beginComposing(in: viewModel, requestFocus: false)
+        pendingAttachments = [
+            ChatAttachment(id: UUID(), name: "lecture-07-notes.pdf", fileName: "lecture-07-notes.pdf", symbol: "doc.richtext", payload: .pdf(Data())),
+            ChatAttachment(id: UUID(), name: "diagram.png", fileName: "diagram.png", symbol: "photo", payload: .image(jpeg: Data())),
+            ChatAttachment(id: UUID(), name: "project.zip", fileName: "project.zip", symbol: "doc", payload: .unsupported("Can't read this file type")),
+            ChatAttachment(id: UUID(), name: "big-dataset.csv", fileName: "big-dataset.csv", symbol: "doc.text", payload: nil),
+        ]
+        draft = "What do these cover?"
+        try? await Task.sleep(for: .seconds(4))
+        sizingLog.notice("uitour chips")
+        let sent = Array(pendingAttachments.prefix(2))
+        pendingAttachments.removeAll()
+        draft = ""
+        messages = [
+            ChatMessage(role: .user, content: "What do these cover?", attachments: sent, hadScreenshot: true),
+            ChatMessage(role: .assistant, content: "The notes cover **gradient descent** and the diagram shows the loss surface for a two-weight model."),
+        ]
+        phase = .done
+        try? await Task.sleep(for: .seconds(4))
+        sizingLog.notice("uitour exchange")
+        BoringViewCoordinator.shared.currentView = .history
+        try? await Task.sleep(for: .seconds(4))
+        sizingLog.notice("uitour history")
+        BoringViewCoordinator.shared.currentView = .home
+        messages.removeAll()
         dismiss()
     }
     #endif

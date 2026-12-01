@@ -230,6 +230,9 @@ final class ShelfItemViewModel: ObservableObject {
             return nil
         }
 
+        addMenuItem(title: selectedItems.count > 1 ? "Ask Glance About These" : "Ask Glance About This")
+        menu.addItem(NSMenuItem.separator())
+
         if !selectedOpenableURLs.isEmpty {
             addMenuItem(title: "Open")
         }
@@ -455,6 +458,9 @@ final class ShelfItemViewModel: ObservableObject {
             }
 
             switch title {
+            case "Ask Glance About This", "Ask Glance About These":
+                let selected = ShelfSelectionModel.shared.selectedItems(in: ShelfStateViewModel.shared.items)
+                GlanceChat.shared.askAbout(selected.isEmpty ? [item] : selected)
             case "Quick Look":
                 // Handle all selected items for Quick Look, not just the clicked item
                 let selected = ShelfSelectionModel.shared.selectedItems(in: ShelfStateViewModel.shared.items)

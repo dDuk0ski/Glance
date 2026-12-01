@@ -1,0 +1,41 @@
+Code File Edit View Window’ Help Mon Nov 30 4:12 PM
+
+eee cart.py — project
+
+EXPLORER
+src
+cart.py
+models.py
+utils.py
+tests
+
+# helpers
+# helpers
+# helpers
+# helpers
+# helpers
+import math
+
+omANtoauhWnN PR
+
+def compute_total(subtotal):
+"""Return the total for the given subtotal."""
+total = 0
+for entry in subtotal:
+total += entry.price * entry.qty
+if total < @:
+raise ValueError( 'negative')
+return round(totl, 2)
+
+PRPPRPRPRPPRPPRPRB
+O©OANANAUBRWNPR OS
+
+def format_line(entry):
+return f"{entry.name:<20}{entry.price:>8.2f}"
+
+NN
+RPS
+
+PROBLEMS 1
+% "totl" is not defined Pylance(reportUndefinedVariable) [Ln 16, Col 18]
+

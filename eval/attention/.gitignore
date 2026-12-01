@@ -6,3 +6,4 @@ raw/
 *.jpg
 *.jpeg
 .ipynb_checkpoints/
+vision_features

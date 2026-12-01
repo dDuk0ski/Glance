@@ -1,0 +1,5 @@
+short,code,explain,locate,read,summarize
+claude-haiku-5.5,100.0,100.0,100.0,100.0,100.0
+claude-sonnet-5.5,100.0,100.0,100.0,100.0,
+gpt-6-luna,100.0,100.0,100.0,100.0,75.0
+qwen3.8-flash,100.0,100.0,100.0,96.0,75.0

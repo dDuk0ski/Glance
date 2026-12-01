@@ -54,7 +54,7 @@ import pandas as pd
 
 HERE = Path(__file__).resolve().parent
 DEFAULTS = {"window_seconds": 1.0, "open_threshold": 0.6, "close_threshold": 0.4,
-            "dismiss_after_seconds": 1.5}
+            "dismiss_after_seconds": 2.5}
 MAX_DT = 0.5  # cap on a single frame's duration when summing "time spent" (seconds)
 
 

@@ -64,6 +64,8 @@ extension Defaults.Keys {
     // MARK: Assistant
     static let openRouterModel = Key<String>("openRouterModel", default: "anthropic/claude-haiku-5.5")
     static let attachScreen = Key<Bool>("attachScreen", default: false)
+    static let saveChatHistory = Key<Bool>("saveChatHistory", default: true)
+    static let attentionKeepsOpen = Key<Bool>("attentionKeepsOpen", default: true)
 
     // MARK: Advanced Settings
     static let useCustomAccentColor = Key<Bool>("useCustomAccentColor", default: false)

@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { width: 1512px; height: 982px; overflow: hidden; font-family: -apple-system, 'Helvetica Neue', Arial, sans-serif;
+       background: linear-gradient(135deg, #3b5f8a, #7a4f7d); position: relative; font-size: 13px; color: #1d1d1f; }
+.menubar { position: absolute; top: 0; left: 0; right: 0; height: 32px; background: rgba(240,240,245,.85);
+           display: flex; align-items: center; padding: 0 14px; gap: 18px; font-size: 13px; }
+.menubar b { font-weight: 700; }
+.notch { position: absolute; top: 0; left: 646px; width: 220px; height: 32px; background: #000; border-radius: 0 0 12px 12px; }
+.clock { margin-left: auto; }
+.win { position: absolute; top: 52px; left: 60px; width: 1392px; height: 890px; background: #fff; border-radius: 12px;
+       overflow: hidden; box-shadow: 0 20px 60px rgba(0,0,0,.45); display: flex; flex-direction: column; }
+.titlebar { height: 38px; background: #ececec; display: flex; align-items: center; padding: 0 14px; gap: 8px;
+            border-bottom: 1px solid #d0d0d0; flex: none; }
+.dot { width: 12px; height: 12px; border-radius: 6px; }
+.title { margin: 0 auto; font-weight: 600; color: #444; }
+.cal{flex:1;display:grid;grid-template-columns:70px repeat(5,1fr);grid-auto-rows:84px;font-size:14px;position:relative}
+    .cell{border-right:1px solid #eee;border-bottom:1px solid #eee}.hd{font-weight:600;text-align:center;padding-top:30px;color:#555}
+    .hr{color:#999;text-align:right;padding-right:8px;font-size:12px}
+    .ev{position:absolute;background:#dbe8fd;border-left:4px solid #0a63e6;border-radius:4px;padding:4px 8px;font-weight:600;color:#0a3f8f}</style></head><body>
+<div class="menubar"><b>Calendar</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span>Help</span>
+<span class="clock">Mon Nov 30&nbsp;&nbsp;4:12 PM</span></div><div class="notch"></div>
+<div class="win"><div class="titlebar" style=""><div class="dot" style="background:#ff5f57"></div>
+<div class="dot" style="background:#febc2e"></div><div class="dot" style="background:#28c840"></div>
+<div class="title" style="">Week of Nov 30</div></div><div class="cal"><div class="cell"></div><div class="cell hd">Mon 30</div><div class="cell hd">Tue 1</div><div class="cell hd">Wed 2</div><div class="cell hd">Thu 3</div><div class="cell hd">Fri 4</div><div class="cell hr">9 AM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">10 AM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">11 AM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">12 PM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">1 PM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">2 PM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">3 PM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">4 PM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell hr">5 PM</div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="cell"></div><div class="ev" style="left:338px;top:88px;width:254px;height:74px">Standup</div><div class="ev" style="left:338px;top:508px;width:254px;height:74px">1:1 with Sam</div><div class="ev" style="left:74px;top:88px;width:254px;height:74px">Design crit</div><div class="ev" style="left:1132px;top:424px;width:254px;height:74px">Lunch</div><div class="ev" style="left:603px;top:508px;width:254px;height:74px">Budget sync</div><div class="ev" style="left:338px;top:256px;width:254px;height:74px">Interview</div><div class="ev" style="left:338px;top:172px;width:254px;height:74px">Dentist</div><div class="ev" style="left:867px;top:172px;width:254px;height:74px">Sprint planning</div><div class="ev" style="left:74px;top:340px;width:254px;height:74px">Focus time</div></div></div></body></html>

@@ -1,0 +1,19 @@
+Terminal
+
+File Edit View Window Help
+
+ee@ zsh — 120x40
+
+~/code/app (dev/notch-sizing) $ pytest -q
+
+RSNA NS SnSnSnnnnn a Snnnnnnininieinrinirir irr iririri. a
+
+FAILED tests/test_core.py::test_retry_backoff - AssertionError: assert 4 == 11
+FAILED tests/test_core.py::test_export_csv — AssertionError: assert 7 == 17
+FAILED tests/test_core.py::test_parse_dates — AssertionError: assert 2 == 14
+==== 3 failed, 41 passed in 7.87s ====
+
+~/code/app (dev/notch-sizing) $
+
+Mon Nov 30 4:12 PM
+

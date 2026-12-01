@@ -27,6 +27,7 @@ public enum NotchState {
 public enum NotchViews {
     case home
     case shelf
+    case history
 }
 
 enum MirrorShapeEnum: String, Defaults.Serializable {

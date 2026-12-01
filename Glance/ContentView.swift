@@ -213,6 +213,8 @@ struct ContentView: View {
                         NotchHomeView()
                     case .shelf:
                         ShelfView()
+                    case .history:
+                        HistoryView()
                     }
                 }
                 .transition(
@@ -227,10 +229,10 @@ struct ContentView: View {
         }
         .onDrop(of: [.fileURL, .url, .utf8PlainText, .plainText, .data], delegate: GeneralDropTargetDelegate(isTargeted: $vm.generalDropTargeting))
         .onChange(of: coordinator.currentView) { _, view in
-            // The chat sizes the notch to its content; the shelf uses the standard size.
-            if view == .shelf && vm.notchState == .open {
+            // The chat sizes the notch to its content; the other tabs have fixed heights.
+            if view != .home && vm.notchState == .open {
                 withAnimation(.smooth(duration: 0.25)) {
-                    vm.notchSize = openNotchSize
+                    vm.notchSize = CGSize(width: openNotchSize.width, height: vm.openHeight(for: view))
                 }
             }
         }

@@ -1,0 +1,29 @@
+Numbers File Edit View Window Help Mon Nov 30 4:12 PM
+
+ece@ Budget 2026.numbers
+
+fx =SUM(B2:B8)
+
+ay
+
+Category
+Rent
+Groceries
+Transport
+Utilities
+Dining
+Software
+
+Travel
+
+2
+3
+4
+5
+6
+7
+8
+9
+
+Total
+

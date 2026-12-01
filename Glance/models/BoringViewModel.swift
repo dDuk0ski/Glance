@@ -159,10 +159,21 @@ class BoringViewModel: NSObject, ObservableObject {
         return false
     }
 
+    /// How tall the open notch is on each tab. The chat sizes itself to its content.
+    func openHeight(for view: NotchViews) -> CGFloat {
+        switch view {
+        case .home: homeOpenHeight
+        case .shelf: openNotchSize.height
+        case .history: historyNotchHeight
+        }
+    }
+
     func open() {
-        let height = coordinator.currentView == .home ? homeOpenHeight : openNotchSize.height
+        let height = openHeight(for: coordinator.currentView)
         self.notchSize = CGSize(width: openNotchSize.width, height: height)
         self.notchState = .open
+        // The camera warms up while the notch is out, so attention is ready when it's needed.
+        MainActor.assumeIsolated { AttentionMonitor.shared.notchOpened(self) }
     }
 
     func close() {
@@ -177,6 +188,7 @@ class BoringViewModel: NSObject, ObservableObject {
         self.notchSize = getClosedNotchSize(screenUUID: self.screenUUID)
         self.closedNotchSize = self.notchSize
         self.notchState = .closed
+        MainActor.assumeIsolated { AttentionMonitor.shared.notchClosed(self) }
         self.edgeAutoOpenActive = false
 
         // Set the current view to shelf if it contains files and the user enables openShelfByDefault

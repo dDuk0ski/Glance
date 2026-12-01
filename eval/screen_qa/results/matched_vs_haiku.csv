@@ -1,0 +1,5 @@
+model,runs,accuracy,haiku_same_runs
+claude-haiku-5.5,240,90.2,90.2
+claude-sonnet-5.5,135,88.9,89.6
+gpt-6-luna,200,86.0,90.8
+qwen3.8-flash,238,86.3,90.1

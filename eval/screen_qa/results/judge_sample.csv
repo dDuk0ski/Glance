@@ -1,0 +1,49 @@
+id,model,input,size,reference,response,judge,human
+q002_editor_1_c,qwen/qwen3.8-flash,image,0.0,"The variable 'totl' on line 16 is not defined; it is a typo for 'total', so return round(total, 2).","It's a typo. On line 16 you wrote `round(totl, 2)`, but the variable you defined and accumulated is `total` (lines 11–13), so Pylance flags `totl` as undefined.
+
+Fix: change line 16 to `return round(total, 2)`.",1.0,1.0
+q002_editor_1_c,qwen/qwen3.8-flash,both,1568.0,"The variable 'totl' on line 16 is not defined; it is a typo for 'total', so return round(total, 2).","Line 16 has a typo: `return round(totl, 2)` uses `totl`, but the variable you built up is named `total`. Pylance flags it as undefined.
+
+**Fix:** change `totl` → `total` on line 16.",1.0,1.0
+q004_editor_2_c,anthropic/claude-haiku-5.5,both,1568.0,"The variable 'cuont' on line 11 is not defined; it is a typo for 'count', so return round(count, 2).","The error means `cuont` is a typo. On line 11, you wrote `round(cuont, 2)`, but the variable is named `count`, so Python can't find `cuont`.
+
+**Fix:** change line 11 to:
+
+```python
+return round(count, 2)
+```",1.0,1.0
+q024_mail_1_c,openai/gpt-6-luna,image,512.0,"The design review was moved from Thursday 1:00 PM to Thursday 4:00 PM (same place, the Atrium) because Priya had a clash; Tom made the change and asked Tom to share the slides beforehand.","The design review was moved to Thursday at 4:30 PM in the Atrium, and Tom was asked to share the slides beforehand.",0.0,0.0
+q024_mail_1_c,qwen/qwen3.8-flash,both,1568.0,"The design review was moved from Thursday 1:00 PM to Thursday 4:00 PM (same place, the Atrium) because Priya had a clash; Tom made the change and asked Tom to share the slides beforehand.","The design review, originally set for Thursday at 1:00 PM in the Atrium, was moved to 4:00 PM the same day after Priya's clash, with Tom asked to share the slides beforehand.",1.0,1.0
+q024_mail_1_c,qwen/qwen3.8-flash,image,1568.0,"The design review was moved from Thursday 1:00 PM to Thursday 4:00 PM (same place, the Atrium) because Priya had a clash; Tom made the change and asked Tom to share the slides beforehand.","The design review was moved from Thursday 1:00 PM to 4:00 PM in the Atrium, with Tom asked to share the slides beforehand.",1.0,1.0
+q004_editor_2_c,qwen/qwen3.8-flash,image,1024.0,"The variable 'cuont' on line 11 is not defined; it is a typo for 'count', so return round(count, 2).","It's a typo. Line 11 says `round(cuont, 2)`, but the variable you defined (lines 5–8) is `count`. Pylance flags `cuont` as undefined.
+
+**Fix:** change `cuont` → `count` on line 11:
+
+`return round(count, 2)`",1.0,1.0
+q026_mail_2_c,openai/gpt-6-luna,image,512.0,"The design review was moved from Thursday 9:30 AM to Thursday 10:45 AM (same place, Room 4B) because Ana had a clash; Priya made the change and asked Tom to share the slides beforehand.",The design review was moved to Thursday at 10:45 AM in Room 4B; please bring the latest mockups.,0.0,0.5
+q024_mail_1_c,qwen/qwen3.8-flash,image,1024.0,"The design review was moved from Thursday 1:00 PM to Thursday 4:00 PM (same place, the Atrium) because Priya had a clash; Tom made the change and asked Tom to share the slides beforehand.","The design review was moved from Thursday 1:00 PM to 4:00 PM in the Atrium due to a scheduling conflict, with Tom asked to share the slides beforehand.",1.0,1.0
+q026_mail_2_c,openai/gpt-6-luna,image,1024.0,"The design review was moved from Thursday 9:30 AM to Thursday 10:45 AM (same place, Room 4B) because Ana had a clash; Priya made the change and asked Tom to share the slides beforehand.","The design review was moved to Thursday at 10:45 AM in Room 4B; bring the latest mockups, and Tom should share the slides beforehand.",0.5,0.5
+q002_editor_1_c,google/gemini-3.8-flash,image,1568.0,"The variable 'totl' on line 16 is not defined; it is a typo for 'total', so return round(total, 2).","It means you're referencing a variable that hasn't been defined—in this case, a typo.
+
+On **line 16**, change `totl` to `total`:
+```python
+return round(total, 2)
+```",1.0,1.0
+q004_editor_2_c,openai/gpt-6-luna,image,0.0,"The variable 'cuont' on line 11 is not defined; it is a typo for 'count', so return round(count, 2).","The error means `cuont` isn’t defined—it’s a typo. On line 11, change it to:
+
+```python
+return round(count, 2)
+```",1.0,1.0
+q024_mail_1_c,qwen/qwen3.8-flash,ocr,,"The design review was moved from Thursday 1:00 PM to Thursday 4:00 PM (same place, the Atrium) because Priya had a clash; Tom made the change and asked Tom to share the slides beforehand.","The team rescheduled the Thursday design review to 4:00 PM in the Atrium due to a conflict, with requests to bring mockups and share slides beforehand.",0.5,0.5
+q026_mail_2_c,anthropic/claude-haiku-5.5,image,1024.0,"The design review was moved from Thursday 9:30 AM to Thursday 10:45 AM (same place, Room 4B) because Ana had a clash; Priya made the change and asked Tom to share the slides beforehand.","The design review was first set for Thursday at 9:30 AM in Room 4B, but Priya moved it to Thursday at 10:45 AM in the same room after Ana had a clash, and asked Tom to share the slides beforehand.",1.0,1.0
+q024_mail_1_c,openai/gpt-6-luna,ocr,,"The design review was moved from Thursday 1:00 PM to Thursday 4:00 PM (same place, the Atrium) because Priya had a clash; Tom made the change and asked Tom to share the slides beforehand.","The design review was moved to Thursday at 4:00 PM in the Atrium, and Tom was asked to share the slides beforehand.",1.0,0.5
+q026_mail_2_c,anthropic/claude-sonnet-5.5,both,1568.0,"The design review was moved from Thursday 9:30 AM to Thursday 10:45 AM (same place, Room 4B) because Ana had a clash; Priya made the change and asked Tom to share the slides beforehand.","Tom scheduled the design review for Thursday at 9:30 AM in Room 4B. Ana had a clash, so Priya moved it to **Thursday at 10:45 AM** in the same room and asked Tom to share the slides beforehand.",1.0,1.0
+q024_mail_1_c,anthropic/claude-haiku-5.5,image,1024.0,"The design review was moved from Thursday 1:00 PM to Thursday 4:00 PM (same place, the Atrium) because Priya had a clash; Tom made the change and asked Tom to share the slides beforehand.","The design review was moved from Thursday at 1:00 PM to Thursday at 4:00 PM in the same place (the Atrium) after Priya had a scheduling clash, and Tom was asked to share the slides beforehand.",1.0,1.0
+q004_editor_2_c,google/gemini-3.8-flash,image,1568.0,"The variable 'cuont' on line 11 is not defined; it is a typo for 'count', so return round(count, 2).","You have a typo on **line 11**. Python doesn't recognize `cuont` because it hasn't been defined.
+
+**Fix:** Change `cuont` to `count`:
+
+```python
+return round(count, 2)
+```",1.0,1.0
+q002_editor_1_c,openai/gpt-6-luna,image,1568.0,"The variable 'totl' on line 16 is not defined; it is a typo for 'total', so return round(total, 2).","`totl` is undefined—a typo. Change line 16 to `return round(total, 2)`.",,1.0

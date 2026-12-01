@@ -1,0 +1,13 @@
+Terminal File Edit View Window Help Mon Nov 30 4:12 PM
+
+ee@ zsh — 120x40
+
+~/code/app (release/2.3) $ pytest -q
+
+ban ooo donno donno doo oolrooonbeooooeooooeoenoo
+
+FAILED tests/test_core.py::test_auth_token — AssertionError: assert 8 ==
+==== 1 failed, 43 passed in 7.245 ====
+
+~/code/app (release/2.3) $
+
